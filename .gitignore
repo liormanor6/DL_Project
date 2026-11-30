@@ -1,0 +1,6 @@
+.env/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+data/ # ignore the RAVDESS and CREMA-D folders from now on
+data
