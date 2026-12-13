@@ -7,6 +7,26 @@ import random
 import torch
 import numpy as np
 
+def get_ds_splits_and_ordered_names(dataset: dict):
+    # get splits and dataset names, datasets in every split first, then the rest
+    splits = list(dataset.keys()) # get test, train , val
+    ds_names = set()
+
+    for split in splits:
+        ds_names.update(dataset[split].keys()) # get datasets included in data, jsut once
+
+    all_splits = []
+    some_splits = []
+    for name in sorted(ds_names):
+        if all(name in dataset[s] for s in splits):
+            all_splits.append(name)
+        else:
+            some_splits.append(name)
+
+    ds_names = all_splits + some_splits
+
+    return splits, ds_names
+
 def plot_tsne(datasets: dict, model_name: str, labels: list[str], model=None, layer=6, n_clips=150):
     # Plot the embeddingd w TSNE to see how data is grouped
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -68,21 +88,7 @@ def plot_tsne(datasets: dict, model_name: str, labels: list[str], model=None, la
 
 def plot_clip_length_by_ds_split(dataset: dict, max_seconds: int):
     # Plot clip lengths (greatest length will be the max second input, but want to check for length dist)
-    splits = list(dataset.keys()) # get test, train , val
-    ds_names = set()
-
-    for split in splits:
-        ds_names.update(dataset[split].keys()) # get datasets included in data, jsut once
-
-    all_splits = []
-    some_splits = []
-    for name in sorted(ds_names):
-        if all(name in dataset[s] for s in splits):
-            all_splits.append(name)
-        else:
-            some_splits.append(name)
-
-    ds_names = all_splits + some_splits
+    splits, ds_names = get_ds_splits_and_ordered_names(dataset)
 
     fig, axes = plt.subplots(nrows=len(ds_names), ncols=len(splits), 
                              figsize=(18, 2.5 * len(ds_names))) # one row per ds, one col per split
@@ -139,21 +145,7 @@ def plot_clip_length_by_ds_split(dataset: dict, max_seconds: int):
 def plot_clip_length_by_emotion(dataset: dict, labels: list[str], max_seconds: int):
     # box plot of clip lengths per emotion, one row per ds, one col per split
     # if medians differ a lot between emotions, length could be a shortcut for the model
-    splits = list(dataset.keys()) # get test, train, val
-    ds_names = set()
-
-    for split in splits:
-        ds_names.update(dataset[split].keys()) # get datasets included in data, just once
-
-    all_splits = []
-    some_splits = []
-    for name in sorted(ds_names):
-        if all(name in dataset[s] for s in splits):
-            all_splits.append(name)
-        else:
-            some_splits.append(name)
-
-    ds_names = all_splits + some_splits # datasets in every split first, then the rest
+    splits, ds_names = get_ds_splits_and_ordered_names(dataset)
     
     fig, axes = plt.subplots(nrows=len(ds_names), ncols=len(splits),
                              figsize=(18, 3 * len(ds_names)),
