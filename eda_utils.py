@@ -7,7 +7,7 @@ import random
 import torch
 import numpy as np
 
-def plot_tsne(datasets: dict, model_name: str, labels, model=None, layer=6, n_clips=150):
+def plot_tsne(datasets: dict, model_name: str, labels: list[str], model=None, layer=6, n_clips=150):
     # Plot the embeddingd w TSNE to see how data is grouped
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -66,7 +66,7 @@ def plot_tsne(datasets: dict, model_name: str, labels, model=None, layer=6, n_cl
     plt.tight_layout()
     plt.show()
 
-def plot_clip_length_dist(dataset: dict, max_seconds: int):
+def plot_clip_length_by_ds_split(dataset: dict, max_seconds: int):
     # Plot clip lengths (greatest length will be the max second input, but want to check for length dist)
     splits = list(dataset.keys()) # get test, train , val
     ds_names = set()
@@ -84,7 +84,8 @@ def plot_clip_length_dist(dataset: dict, max_seconds: int):
 
     ds_names = all_splits + some_splits
 
-    fig, axes = plt.subplots(nrows=len(ds_names), ncols=len(splits), figsize=(18, 2.5 * len(ds_names))) # one row per ds, one col per split
+    fig, axes = plt.subplots(nrows=len(ds_names), ncols=len(splits), 
+                             figsize=(18, 2.5 * len(ds_names))) # one row per ds, one col per split
 
     # add data dist to fig to each axes
     for col, split in enumerate(splits):
@@ -132,6 +133,94 @@ def plot_clip_length_dist(dataset: dict, max_seconds: int):
              fontsize=10, style="italic", 
              color="black")
     
+    plt.tight_layout()
+    plt.show()
+
+def plot_clip_length_by_emotion(dataset: dict, labels: list[str], max_seconds: int):
+    # box plot of clip lengths per emotion, one row per ds, one col per split
+    # if medians differ a lot between emotions, length could be a shortcut for the model
+    splits = list(dataset.keys()) # get test, train, val
+    ds_names = set()
+
+    for split in splits:
+        ds_names.update(dataset[split].keys()) # get datasets included in data, just once
+
+    all_splits = []
+    some_splits = []
+    for name in sorted(ds_names):
+        if all(name in dataset[s] for s in splits):
+            all_splits.append(name)
+        else:
+            some_splits.append(name)
+
+    ds_names = all_splits + some_splits # datasets in every split first, then the rest
+    
+    fig, axes = plt.subplots(nrows=len(ds_names), ncols=len(splits),
+                             figsize=(18, 3 * len(ds_names)),
+                             squeeze=False, 
+                             sharey=True) # same y axis so datasets are comparable
+
+    # add data dist to fig to each axes
+    for col, split in enumerate(splits):
+        for row, name in enumerate(ds_names):
+            ax = axes[row, col]
+
+            # split name above the top row
+            if row == 0:
+                ax.text(0.5, 1.5, split, transform=ax.transAxes,
+                        ha="center",
+                        fontsize=14, fontweight="bold")
+
+            # dataset name left of the first column
+            if col == 0:
+                ax.text(-0.1, 0.5, name, transform=ax.transAxes,
+                        ha="right", va="center",
+                        rotation=90,
+                        fontsize=12, fontweight="bold")
+
+            data = dataset[split].get(name)
+
+            if data is not None:
+                seconds = np.array(data["seconds"])
+                emotions = np.array(data["label"], dtype=int)
+
+                # group lengths by emotion, skip emotions w no clips but keep their x position
+                # will show where emotions are missing
+                positions, groups = [], []
+                for i in range(len(labels)):
+                    mask = emotions == i
+                    s = seconds[mask]
+                    if len(s) > 0:
+                        positions.append(i) # corresponds to int per label
+                        groups.append(s) # add seconds for emotion to groups
+
+                ax.boxplot(groups, positions=positions, widths=0.6,
+                           flierprops={"markersize": 2}) # small outlier dots
+                ax.axhline(max_seconds, ls="--", c="gray", lw=1) # show where clips were cut
+
+                medians = [np.median(g) for g in groups]
+                ax.set_title(f"emotion medians range {min(medians):.1f}s - {max(medians):.1f}s "
+                             f"(median delta {max(medians) - min(medians):.1f}s)", fontsize=9)
+
+                ax.set_xlim(-0.5, len(labels) - 0.5)
+                ax.set_xticks(range(len(labels)))
+                ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=8)
+                ax.set_ylabel("seconds")
+            else: # if ds is not in current split, skip and remove from fig
+                ax.axis("off")
+                ax.text(0.5, 0.5,
+                        f"{name} not in {split}",
+                        ha="center", va="center",
+                        transform=ax.transAxes,
+                        fontsize=12, color="black")
+
+    fig.suptitle("Clip Length* by Emotion, Dataset and Split", fontsize=16, fontweight="bold")
+    fig.text(0.05, -0.02,
+             f"* Clip lengths are measured after clips were cut to a max of {max_seconds}s",
+             ha="left", va="bottom",
+             fontsize=10, style="italic",
+             color="black")
+
     plt.tight_layout()
     plt.show()
 
