@@ -7,7 +7,7 @@ import random
 import torch
 import numpy as np
 
-def plot_tsne(datasets, model_name, labels, model=None, layer=6, n_clips=150):
+def plot_tsne(datasets: dict, model_name: str, labels, model=None, layer=6, n_clips=150):
     # Plot the embeddingd w TSNE to see how data is grouped
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -23,8 +23,8 @@ def plot_tsne(datasets, model_name, labels, model=None, layer=6, n_clips=150):
 
     for name, ds in datasets.items(): # get name of dataset and its data
         # pick some random clips from each dataset, n_clips is either what was set or length of dataset, whaever is less
-        n_clips = min(n_clips, len(ds))
-        indices = random.Random(51).sample(range(len(ds)), n_clips)
+        curr_n_clips = min(n_clips, len(ds))
+        indices = random.Random(51).sample(range(len(ds)), curr_n_clips)
 
         for i in indices:
             clip = ds[i] # get clip, includes data (input_values) and label (emotion)
@@ -66,8 +66,78 @@ def plot_tsne(datasets, model_name, labels, model=None, layer=6, n_clips=150):
     plt.tight_layout()
     plt.show()
 
-# plot hidden layers
+def plot_clip_length_dist(dataset: dict, max_seconds: int):
+    # Plot clip lengths (greatest length will be the max second input, but want to check for length dist)
+    splits = list(dataset.keys()) # get test, train , val
+    ds_names = set()
+
+    for split in splits:
+        ds_names.update(dataset[split].keys()) # get datasets included in data, jsut once
+
+    all_splits = []
+    some_splits = []
+    for name in sorted(ds_names):
+        if all(name in dataset[s] for s in splits):
+            all_splits.append(name)
+        else:
+            some_splits.append(name)
+
+    ds_names = all_splits + some_splits
+
+    fig, axes = plt.subplots(nrows=len(ds_names), ncols=len(splits), figsize=(18, 2.5 * len(ds_names))) # one row per ds, one col per split
+
+    # add data dist to fig to each axes
+    for col, split in enumerate(splits):
+        for row, name in enumerate(ds_names):
+            ax = axes[row, col]
+            
+            # split name above the top row
+            if row == 0:
+                ax.text(0.5, 1.5, split, transform=ax.transAxes, 
+                        ha="center", 
+                        fontsize=14, fontweight="bold")
+
+            # dataset name left of the first column
+            if col == 0:
+                ax.text(-0.1, 0.5, name, transform=ax.transAxes, 
+                        ha="right", va="center", 
+                        rotation=90, 
+                        fontsize=12, fontweight="bold")
+                
+            data = dataset[split].get(name)
+
+            if data is not None:
+                seconds = np.array(data["seconds"])
+                ax.hist(seconds, bins=40)
+                # ax.set_title(f"{split} - {name}\nmedian {np.median(seconds):.1f}s, "
+                #             f"min {np.min(seconds):.1f}s, max {np.max(seconds):.1f}s, \n"
+                #             f"at {max_seconds}s cap: {(seconds >= max_seconds - 0.01).mean():.0%}", fontsize=9)
+                ax.set_title(f"median {np.median(seconds):.1f}s, "
+                            f"min {np.min(seconds):.1f}s, max {np.max(seconds):.1f}s, \n"
+                            f"at {max_seconds}s cap: {(seconds >= max_seconds - 0.01).mean():.0%}", fontsize=9) # rounding w 0.01
+            
+                ax.set_xlabel("seconds")
+            else: # if ds is not in current split, skip and remove from fig
+                ax.axis("off")
+                ax.text(0.5, 0.5, 
+                        f"{name} not in {split}", 
+                        ha="center", va="center", 
+                        transform=ax.transAxes, 
+                        fontsize=12, color="black")
+
+    fig.suptitle("Distribution of Clip Lengths*, by Dataset and Split", fontsize=16, fontweight="bold")
+    fig.text(0.05, -0.02, 
+             f"* Clip lengths are measured after clips were cut to a max of {max_seconds}s", # cut, clipped?
+             ha="left", va="bottom", 
+             fontsize=10, style="italic", 
+             color="black")
+    
+    plt.tight_layout()
+    plt.show()
+
 def plot_hidden_layers_pre_trained(dataset, model_name, labels):
+    # plot hidden layers from pre-trained model, use plot_tsne directly after fine tuning
+
     config = AutoConfig.from_pretrained(model_name)
     tsne_model = Wav2Vec2Model.from_pretrained(model_name) # will only work if model is wave2vec I think
     tsne_data = {**dataset["train"], "emonet_bench": dataset["val"]["emonet_bench"]} # use ** to unpack the dict, 
@@ -75,7 +145,7 @@ def plot_hidden_layers_pre_trained(dataset, model_name, labels):
     # and also add in emonet bench to see where it would lie, since its not in train ds at all
 
     for i in range(config.num_hidden_layers+1): # dont skip last layer
-        plot_tsne(tsne_data, model_name, labels, model=tsne_model, layer=i) 
+        plot_tsne(tsne_data, model_name, labels, model=tsne_model, layer=i)
 
     # dump everything, it was just for testing
     del tsne_model
