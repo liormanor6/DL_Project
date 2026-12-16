@@ -71,17 +71,36 @@ def plot_tsne(datasets: dict, model_name: str, labels: list[str], model=None, la
     # ax1 - colored by dataset | ax2 - colored by emotion
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6))
 
+    title_size = 18
+    suptitle_size = 20
+    legend_size = 15
+    tick_size = 12
+
+    fig.suptitle(model_name, fontsize=suptitle_size)
+
     for name in set(dataset_names):
         mask = np.array(dataset_names) == name # only get points for curr ds name, w masking
         ax1.scatter(points[mask, 0], points[mask, 1], s=8, label=name) # apply mask and plot
-    ax1.set_title(f"{model_name} \n layer {layer} - colored by dataset")
-    ax1.legend()
+
+    ax1.set_title(f"layer {layer} - colored by dataset", fontsize=title_size)
+    ax1.legend(fontsize=legend_size, 
+                markerscale=4,
+                loc='upper center', 
+                bbox_to_anchor=(0.5, -0.05),
+                ncol=3)
+    ax1.tick_params(labelsize=tick_size)
 
     for emotion in set(emotions): # do same here but for emotions
         mask = np.array(emotions) == emotion
         ax2.scatter(points[mask, 0], points[mask, 1], s=8, label=emotion)
-    ax2.set_title(f"{model_name} \n layer {layer} - colored by emotion")
-    ax2.legend()
+
+    ax2.set_title(f"layer {layer} - colored by emotion", fontsize=title_size)
+    ax2.legend(fontsize=legend_size, 
+                markerscale=4,
+                loc='upper center', 
+                bbox_to_anchor=(0.5, -0.05),
+                ncol=3)
+    ax2.tick_params(labelsize=tick_size)
 
     plt.tight_layout()
     plt.show()
